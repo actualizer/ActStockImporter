@@ -1,3 +1,8 @@
+# 1.0.11
+
+- Service definitions moved from XML to PHP, because Shopware 6.8 no longer loads XML configuration. Nothing changes in behaviour.
+- Tested with Shopware 6.7.17.0.
+
 # 1.0.10
 
 - Fixed: an SFTP password "0" is now used to connect instead of being reported as missing SFTP configuration.
