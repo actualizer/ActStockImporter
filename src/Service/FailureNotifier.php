@@ -114,8 +114,13 @@ class FailureNotifier
     {
         $configured = $this->systemConfigService->getString('ActStockImporter.config.notificationRecipients');
 
+        $addresses = preg_split('/[\s,;]+/', $configured, -1, \PREG_SPLIT_NO_EMPTY);
+        if ($addresses === false) {
+            return [];
+        }
+
         $recipients = [];
-        foreach (preg_split('/[\s,;]+/', $configured, -1, \PREG_SPLIT_NO_EMPTY) ?: [] as $address) {
+        foreach ($addresses as $address) {
             if (filter_var($address, \FILTER_VALIDATE_EMAIL) === false) {
                 $this->logger->warning('Actualize Stock Importer: Invalid notification recipient skipped');
                 continue;
