@@ -93,6 +93,8 @@ class FileHandlerService
         $backupPath = $backupDir . '/' . $backupFile;
 
         rename($filePath, $backupPath);
+        // The retention period counts from the import, not from the supplier's file date.
+        touch($backupPath);
         $this->logger->info('Actualize Stock Importer: Moved processed file to backup', [
             'originalFile' => $fileName,
             'backupFile' => $backupFile
@@ -116,7 +118,7 @@ class FileHandlerService
         $retentionDays = is_numeric($retentionRaw) ? (int)$retentionRaw : 30;
         $cutoffTime = strtotime("-{$retentionDays} days");
 
-        $files = glob($backupDir . '/*.csv');
+        $files = glob($backupDir . '/*.[cC][sS][vV]');
         if ($files === false) {
             return;
         }
@@ -153,7 +155,15 @@ class FileHandlerService
             mkdir($importDir, 0755, true);
         }
 
-        $files = glob($importDir . '/*.csv');
+        return $this->getFilesOldestFirst($importDir . '/*.csv');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getFilesOldestFirst(string $pattern): array
+    {
+        $files = glob($pattern);
         if ($files === false || $files === []) {
             return [];
         }
@@ -179,22 +189,25 @@ class FileHandlerService
 
         if ($host === '' || $username === '' || $password === '' || $remotePath === '') {
             $this->logger->error('Actualize Stock Importer: Missing SFTP configuration');
-            return [];
+            throw new \RuntimeException('Missing SFTP configuration');
         }
 
         try {
-            $sftp = new SFTP($host, $port);
+            $sftp = $this->createSftpClient($host, $port);
             if (!$sftp->login($username, $password)) {
-                throw new \Exception('SFTP Login failed');
+                throw new \RuntimeException('SFTP Login failed');
             }
 
             $files = $sftp->nlist($remotePath);
-            if ($files === false || $files === []) {
-                return [];
+            if ($files === false) {
+                throw new \RuntimeException('SFTP directory could not be read');
             }
 
-            $localFiles = [];
-            $importDir = $this->projectDir . '/_act_stockimporter';
+            // Separate from the local import directory: whatever is in here is still to be imported.
+            $downloadDir = $this->projectDir . '/_act_stockimporter/sftp';
+            if (!is_dir($downloadDir)) {
+                mkdir($downloadDir, 0755, true);
+            }
 
             // Filter for CSV files and download them
             foreach ($files as $file) {
@@ -203,31 +216,42 @@ class FileHandlerService
                 }
 
                 $remotefile = rtrim($remotePath, '/') . '/' . $file;
-                $localFile = $importDir . '/' . $file;
+                $localFile = $downloadDir . '/' . $file;
+                $partialFile = $localFile . '.part';
 
-                if ((bool) $sftp->get($remotefile, $localFile)) {
-                    $localFiles[] = $localFile;
-                    $sftp->delete($remotefile);
-                    $this->logger->info('Actualize Stock Importer: Downloaded file from SFTP', [
+                $modTime = $sftp->filemtime($remotefile);
+                if (!(bool) $sftp->get($remotefile, $partialFile)) {
+                    $this->logger->error('Actualize Stock Importer: SFTP download failed', [
                         'file' => $file
                     ]);
+                    continue;
                 }
+
+                if (is_int($modTime)) {
+                    touch($partialFile, $modTime);
+                }
+                if (!rename($partialFile, $localFile)) {
+                    throw new \RuntimeException('Downloaded file could not be stored: ' . $file);
+                }
+
+                $sftp->delete($remotefile);
+                $this->logger->info('Actualize Stock Importer: Downloaded file from SFTP', [
+                    'file' => $file
+                ]);
             }
 
-            // Sort by modification time
-            if ($localFiles !== []) {
-                usort($localFiles, function($a, $b) {
-                    return (int) filemtime($a) - (int) filemtime($b);
-                });
-            }
-
-            return $localFiles;
+            return $this->getFilesOldestFirst($downloadDir . '/*.[cC][sS][vV]');
 
         } catch (\Exception $e) {
             $this->logger->error('Actualize Stock Importer: SFTP error', [
                 'error' => $e->getMessage()
             ]);
-            return [];
+            throw $e;
         }
+    }
+
+    protected function createSftpClient(string $host, int $port): SFTP
+    {
+        return new SFTP($host, $port);
     }
 }

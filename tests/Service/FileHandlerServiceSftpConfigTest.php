@@ -58,10 +58,12 @@ final class FileHandlerServiceSftpConfigTest extends TestCase
             'ActStockImporter.config.sftpPath' => '/upload',
         ]);
 
-        $files = (new FileHandlerService($config, $logger, sys_get_temp_dir()))->getStockFiles();
+        try {
+            (new FileHandlerService($config, $logger, sys_get_temp_dir()))->getStockFiles();
+        } catch (\RuntimeException) {
+            return $logger->errors;
+        }
 
-        self::assertSame([], $files);
-
-        return $logger->errors;
+        self::fail('A failed SFTP import must not look like an import without files.');
     }
 }

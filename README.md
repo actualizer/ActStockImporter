@@ -4,7 +4,7 @@ A Shopware 6 plugin that automatically imports stock levels from CSV files, supp
 
 ## Requirements
 
-- Shopware `>=6.7 <6.8`, tested with 6.7.17.0
+- Shopware `>=6.7 <6.8`, tested with 6.7.17.1
 - PHP 8.4 or higher
 - phpseclib/phpseclib ^3.0 (for SFTP functionality)
 
@@ -82,8 +82,9 @@ DEF-789;25;1
 4. **Cleanup**: Old backup files are automatically deleted based on retention settings
 
 ### SFTP Method
-1. **File Download**: Plugin connects to SFTP server and downloads CSV files
-2. **Processing**: Downloaded files are processed locally
+1. **File Download**: Plugin connects to SFTP server and downloads CSV files to `_act_stockimporter/sftp`
+2. **Processing**: Downloaded files are processed in order of their modification time on the server (oldest first). If an import is aborted, the remaining files are processed on the next run
+   - A file that fails on every run holds back the newer files until it is corrected or removed from `_act_stockimporter/sftp`, so that outdated stock never overwrites newer stock
 3. **Cleanup**: Files are deleted from SFTP server after successful download
 4. **Backup**: Same local backup process as directory method
 
@@ -121,7 +122,7 @@ bin/console act:stock:import
 
 ### Backup and Retention
 - Automatic backup of processed files with timestamp
-- Configurable retention period (default: 30 days)
+- Configurable retention period (default: 30 days), counted from the import
 - Automatic cleanup of old backup files
 
 ## Development
@@ -135,6 +136,7 @@ bin/console scheduled-task:run
 
 ### Debugging
 - Check log files for import operations and errors
+- Missing SFTP settings, a failed connection or login and an unreadable SFTP directory are logged as a failed import; `act:stock:import` then exits with an error code
 - Enable Shopware's debug mode for detailed error information
 - Use the manual import command for testing
 
