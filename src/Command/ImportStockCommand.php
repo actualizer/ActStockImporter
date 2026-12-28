@@ -2,7 +2,7 @@
 
 namespace ActStockImporter\Command;
 
-use ActStockImporter\Service\StockImportService;
+use ActStockImporter\Service\ImportRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -14,12 +14,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 )]
 class ImportStockCommand extends Command
 {
-    private StockImportService $stockImportService;
+    private ImportRunner $importRunner;
 
-    public function __construct(StockImportService $stockImportService)
+    public function __construct(ImportRunner $importRunner)
     {
         parent::__construct();
-        $this->stockImportService = $stockImportService;
+        $this->importRunner = $importRunner;
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -27,10 +27,10 @@ class ImportStockCommand extends Command
         $output->writeln('Starting stock import...');
         
         try {
-            $this->stockImportService->import();
+            $this->importRunner->run();
             $output->writeln('Stock import completed successfully.');
             return Command::SUCCESS;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $output->writeln('<error>Error during import: ' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }

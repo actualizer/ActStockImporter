@@ -1,0 +1,11 @@
+Hello,
+
+The stock file "{{ stockImport.fileName }}" could not be imported and has been set aside.
+
+Error message: {{ stockImport.errorMessage }}
+
+Effect: The stock levels in this file were not applied, or only in part. The next delivery will be imported automatically again.
+
+What to do: Ask the supplier to check the file and send it again, or wait for the next delivery. Nothing has to be deleted or imported by hand in the shop.
+
+If this message keeps coming, please inform your technical service provider. The file is stored on the server in the folder _act_stockimporter/failed.

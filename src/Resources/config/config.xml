@@ -50,7 +50,9 @@
             <name>scheduledImportInterval</name>
             <label lang="de-DE">Import Intervall (in Minuten)</label>
             <label lang="en-GB">Import interval (in minutes)</label>
-            <defaultValue>2</defaultValue>
+            <helpText lang="de-DE">Ein geändertes Intervall gilt erst ab dem nächsten Importlauf.</helpText>
+            <helpText lang="en-GB">A changed interval takes effect after the next import run.</helpText>
+            <defaultValue>30</defaultValue>
         </input-field>
 
         <input-field type="single-select">
@@ -90,6 +92,28 @@
                 </option>
             </options>
             <defaultValue>30</defaultValue>
+        </input-field>
+    </card>
+
+    <card>
+        <title lang="de-DE">Benachrichtigung bei Fehlern</title>
+        <title lang="en-GB">Failure notification</title>
+
+        <input-field>
+            <name>notificationRecipients</name>
+            <label lang="de-DE">E-Mail-Empfänger</label>
+            <label lang="en-GB">Email recipients</label>
+            <helpText lang="de-DE">Mehrere Adressen mit Komma trennen. Ohne Eintrag werden keine E-Mails verschickt.</helpText>
+            <helpText lang="en-GB">Separate several addresses with commas. No emails are sent while this is empty.</helpText>
+        </input-field>
+
+        <input-field type="int">
+            <name>failureThreshold</name>
+            <label lang="de-DE">Fehlversuche bis zur Meldung</label>
+            <label lang="en-GB">Failed attempts before reporting</label>
+            <helpText lang="de-DE">Gezählt werden die Importläufe, nicht die Lieferungen. Nach so vielen Fehlversuchen wird eine defekte Datei aussortiert bzw. eine SFTP-Störung gemeldet. Läuft der Import nur einmal am Tag, ist 1 sinnvoll.</helpText>
+            <helpText lang="en-GB">Import runs are counted, not deliveries. After this many failed attempts a defective file is set aside or an SFTP failure is reported. If the import runs only once a day, use 1.</helpText>
+            <defaultValue>3</defaultValue>
         </input-field>
     </card>
 

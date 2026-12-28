@@ -61,6 +61,20 @@ final class FileHandlerServiceSftpDownloadTest extends TestCase
         self::assertArrayHasKey('stock.csv', $sftp->files);
     }
 
+    public function testFailedDownloadIsReportedUntilItSucceeds(): void
+    {
+        $sftp = $this->server(['stock.csv' => 1000]);
+        $handler = $this->handler($sftp);
+
+        $sftp->failDownloads = true;
+        $handler->getStockFiles();
+        self::assertSame(['stock.csv'], $handler->getFailedDownloads());
+
+        $sftp->failDownloads = false;
+        $handler->getStockFiles();
+        self::assertSame([], $handler->getFailedDownloads());
+    }
+
     public function testUnreadableRemoteDirectoryIsAnError(): void
     {
         $sftp = $this->server([]);

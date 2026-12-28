@@ -2,6 +2,7 @@
 
 namespace ActStockImporter\Tests\Service;
 
+use ActStockImporter\Exception\FileImportException;
 use ActStockImporter\Service\FileHandlerService;
 use ActStockImporter\Service\StockImportService;
 use PHPUnit\Framework\TestCase;
@@ -61,6 +62,46 @@ final class StockImportServiceTest extends TestCase
 
         self::assertFileDoesNotExist($this->projectDir . '/_act_stockimporter/stock.csv');
         self::assertCount(1, glob($this->projectDir . '/_act_stockimporter/backup/*_stock.csv') ?: []);
+    }
+
+    public function testFileWithoutAnyRowsIsBackedUpSilently(): void
+    {
+        file_put_contents($this->projectDir . '/_act_stockimporter/stock.csv', "number;stock;active\n\n");
+
+        $this->service(new StaticEntityRepository([]))->import();
+
+        self::assertCount(1, glob($this->projectDir . '/_act_stockimporter/backup/*_stock.csv') ?: []);
+    }
+
+    public function testFileWithoutAnyReadableRowIsAPermanentError(): void
+    {
+        $file = $this->projectDir . '/_act_stockimporter/stock.csv';
+        file_put_contents($file, "number,stock,active\nABC-1,5,1\n");
+
+        try {
+            $this->service(new StaticEntityRepository([]))->import();
+            self::fail('The unreadable file was accepted.');
+        } catch (FileImportException $e) {
+            self::assertSame($file, $e->filePath);
+            self::assertFalse($e->retryable);
+        }
+        self::assertFileExists($file);
+    }
+
+    public function testFailedWriteNamesTheFileAndMayBeRetried(): void
+    {
+        $file = $this->projectDir . '/_act_stockimporter/stock.csv';
+        file_put_contents($file, "number;stock;active\nABC-1;5;1\n");
+        $repository = new StaticEntityRepository([static fn () => throw new \LogicException('database error')]);
+
+        try {
+            $this->service($repository)->import();
+            self::fail('The failed write was not reported.');
+        } catch (FileImportException $e) {
+            self::assertSame($file, $e->filePath);
+            self::assertSame('database error', $e->getMessage());
+            self::assertTrue($e->retryable);
+        }
     }
 
     /**

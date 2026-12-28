@@ -1,0 +1,45 @@
+// Columns out of 12; unlisted fields span the whole row.
+$act-si-field-spans: (
+    scheduled-import-interval: 6,
+    backup-retention-days: 6,
+
+    notification-recipients: 8,
+    failure-threshold: 4,
+
+    sftp-host: 8,
+    sftp-port: 4,
+    sftp-username: 6,
+    sftp-password: 6,
+);
+
+// `.sw-system-config` is required: Meteor's scoped `.mt-card__content { display: flow-root }`
+// would otherwise win on source order.
+.sw-system-config
+    .mt-card__content:has(
+        > [class*='sw-system-config--field-act-stock-importer-config-']
+    ) {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 30px;
+    container-type: inline-size;
+
+    > * {
+        grid-column: 1 / -1;
+    }
+
+    @container (min-width: 640px) {
+        @each $field, $span in $act-si-field-spans {
+            > .sw-system-config--field-act-stock-importer-config-#{$field} {
+                grid-column: span $span;
+            }
+        }
+
+        // Core drops the bottom margin of the last field only, not of its neighbour in the same row.
+        > .sw-system-config--field-act-stock-importer-config-scheduled-import-interval,
+        > .sw-system-config--field-act-stock-importer-config-notification-recipients {
+            .sw-form-field-renderer {
+                margin-bottom: 0;
+            }
+        }
+    }
+}

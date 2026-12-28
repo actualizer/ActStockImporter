@@ -12,6 +12,9 @@ class FileHandlerService
     private LoggerInterface $logger;
     private string $projectDir;
 
+    /** @var list<string> */
+    private array $failedDownloads = [];
+
     public function __construct(
         SystemConfigService $systemConfigService,
         LoggerInterface $logger,
@@ -28,6 +31,7 @@ class FileHandlerService
      */
     public function getStockFiles(): array
     {
+        $this->failedDownloads = [];
         $importMethod = $this->systemConfigService->get('ActStockImporter.config.importMethod');
 
         if ($importMethod === 'sftp') {
@@ -35,6 +39,26 @@ class FileHandlerService
         }
 
         return $this->getStockFilesFromLocal();
+    }
+
+    /**
+     * Names of the files the last call of getStockFiles() could not download
+     *
+     * @return list<string>
+     */
+    public function getFailedDownloads(): array
+    {
+        return $this->failedDownloads;
+    }
+
+    /**
+     * Whether the file has any content below the header row, readable or not
+     */
+    public function hasContent(string $filePath): bool
+    {
+        $lines = file($filePath);
+
+        return $lines === false || count(array_filter($lines, static fn (string $line): bool => trim($line) !== '')) > 1;
     }
 
     /**
@@ -101,24 +125,43 @@ class FileHandlerService
         ]);
 
         // Clean up old backup files
-        $this->cleanupBackupFiles();
+        $this->cleanupOldFiles($backupDir);
     }
 
     /**
-     * Clean up old backup files based on retention period
+     * Move a defective file out of the way of later deliveries; it is never imported again
      */
-    private function cleanupBackupFiles(): void
+    public function rejectFile(string $filePath): void
     {
-        $backupDir = $this->projectDir . '/_act_stockimporter/backup';
-        if (!is_dir($backupDir)) {
-            return;
+        $failedDir = $this->projectDir . '/_act_stockimporter/failed';
+        if (!is_dir($failedDir)) {
+            mkdir($failedDir, 0755, true);
         }
 
+        $fileName = basename($filePath);
+        $failedPath = $failedDir . '/' . date('Y-m-d_H-i-s') . '_' . $fileName;
+        if (!rename($filePath, $failedPath)) {
+            throw new \RuntimeException('Defective file could not be moved: ' . $fileName);
+        }
+        touch($failedPath);
+        $this->logger->error('Actualize Stock Importer: Moved defective file', [
+            'originalFile' => $fileName,
+            'failedFile' => basename($failedPath)
+        ]);
+
+        $this->cleanupOldFiles($failedDir);
+    }
+
+    /**
+     * Clean up old backup or defective files based on retention period
+     */
+    private function cleanupOldFiles(string $directory): void
+    {
         $retentionRaw = $this->systemConfigService->get('ActStockImporter.config.backupRetentionDays');
         $retentionDays = is_numeric($retentionRaw) ? (int)$retentionRaw : 30;
         $cutoffTime = strtotime("-{$retentionDays} days");
 
-        $files = glob($backupDir . '/*.[cC][sS][vV]');
+        $files = glob($directory . '/*.[cC][sS][vV]');
         if ($files === false) {
             return;
         }
@@ -224,6 +267,7 @@ class FileHandlerService
                     $this->logger->error('Actualize Stock Importer: SFTP download failed', [
                         'file' => $file
                     ]);
+                    $this->failedDownloads[] = $file;
                     continue;
                 }
 

@@ -8,7 +8,8 @@
                     "item2": "The third column also controls visibility: a 0 sets the product inactive.",
                     "item3": "Nothing is imported until <strong>Enable automatic import</strong> is switched on and the cron is running. Until then, dropped files stay where they are.",
                     "item4": "With <strong>Local Directory</strong> the files belong in the folder “_act_stockimporter” in the Shopware root directory; with <strong>SFTP Server</strong> they are fetched and deleted on the server. Processed files are moved to the “backup” subfolder.",
-                    "item5": "The file value replaces the stock level from which Shopware has already deducted open orders. The file should therefore deliver the available quantity, not the physical stock on hand."
+                    "item5": "The file value replaces the stock level from which Shopware has already deducted open orders. The file should therefore deliver the available quantity, not the physical stock on hand.",
+                    "item6": "Email recipients can be entered under <strong>Failure notification</strong>. After several failed attempts a defective file is moved to the “failed” subfolder and the next delivery is imported normally. Nothing has to be deleted or imported by hand; the supplier can simply send the file again."
                 },
                 "description": "Automatically imports stock levels from CSV files via a local directory or SFTP, updates product stock and active status and moves processed files to a backup folder.",
                 "issues": "Problems or feature requests?"

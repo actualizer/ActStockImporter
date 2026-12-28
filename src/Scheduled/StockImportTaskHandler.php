@@ -2,7 +2,7 @@
 
 namespace ActStockImporter\Scheduled;
 
-use ActStockImporter\Service\StockImportService;
+use ActStockImporter\Service\ImportRunner;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskHandler;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -19,7 +19,7 @@ use Psr\Log\LoggerInterface;
 class StockImportTaskHandler extends ScheduledTaskHandler
 {
     private SystemConfigService $systemConfigService;
-    private StockImportService $stockImportService;
+    private ImportRunner $importRunner;
     private LoggerInterface $logger;
 
     /**
@@ -28,12 +28,12 @@ class StockImportTaskHandler extends ScheduledTaskHandler
     public function __construct(
         EntityRepository $scheduledTaskRepository,
         SystemConfigService $systemConfigService,
-        StockImportService $stockImportService,
+        ImportRunner $importRunner,
         LoggerInterface $logger
     ) {
         parent::__construct($scheduledTaskRepository, $logger);
         $this->systemConfigService = $systemConfigService;
-        $this->stockImportService = $stockImportService;
+        $this->importRunner = $importRunner;
         $this->logger = $logger;
     }
 
@@ -67,14 +67,14 @@ class StockImportTaskHandler extends ScheduledTaskHandler
 
         // Update task interval from config (convert minutes to seconds)
         $intervalRaw = $this->systemConfigService->get('ActStockImporter.config.scheduledImportInterval');
-        $intervalMinutes = is_numeric($intervalRaw) ? (int) $intervalRaw : 2;
+        $intervalMinutes = is_numeric($intervalRaw) ? (int) $intervalRaw : 30;
         $intervalSeconds = $intervalMinutes * 60;
         $this->updateTaskInterval($intervalSeconds);
 
         try {
-            $this->stockImportService->import();
+            $this->importRunner->run();
             $this->logger->info('Actualize Stock Import Task: Import completed successfully');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->logger->error('Actualize Stock Import Task: Import failed: ' . $e->getMessage());
         }
     }

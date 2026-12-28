@@ -16,6 +16,8 @@ A Shopware 6 plugin that automatically imports stock levels from CSV files, supp
 - Manual import via console command
 - Product activation/deactivation based on stock status
 - Automatic file backup with configurable retention
+- Defective files are set aside automatically, so that later deliveries are not held back
+- Email notification about failed imports, with an all-clear
 - Stock aggregation for duplicate product numbers
 - Change detection: only products whose stock or active status actually changed are written
 - Comprehensive logging and error handling
@@ -51,8 +53,11 @@ bin/console cache:clear
 
 - **Import Method**: Choose between local directory or SFTP server
 - **Scheduled Import**: Enable/disable automatic imports
-- **Import Interval**: Set interval in minutes for automatic imports
+- **Import Interval**: Set interval in minutes for automatic imports (default: 30). A changed interval takes effect after the next run
 - **Backup Retention**: Number of days to keep backup files
+- **Failure Notification**:
+  - Email recipients, separated by commas (empty = no emails)
+  - Failed attempts before reporting (default: 3). Import runs are counted, not deliveries
 - **SFTP Settings** (if using SFTP method):
   - Host, Port, Username, Password
   - Remote directory path
@@ -84,9 +89,17 @@ DEF-789;25;1
 ### SFTP Method
 1. **File Download**: Plugin connects to SFTP server and downloads CSV files to `_act_stockimporter/sftp`
 2. **Processing**: Downloaded files are processed in order of their modification time on the server (oldest first). If an import is aborted, the remaining files are processed on the next run
-   - A file that fails on every run holds back the newer files until it is corrected or removed from `_act_stockimporter/sftp`, so that outdated stock never overwrites newer stock
 3. **Cleanup**: Files are deleted from SFTP server after successful download
 4. **Backup**: Same local backup process as directory method
+
+### Failed Imports
+1. **Defective file**: If a file cannot be imported, the import stops there and is retried on the next run, so that older stock never overwrites newer stock. After the configured number of failed attempts the file is moved to `_act_stockimporter/failed` and the next files are imported normally
+2. **Unreadable file**: A file with content but without any readable row (e.g. wrong separator) is moved to `failed` at once. Files without any rows are treated as processed
+3. **SFTP failure**: Connection, login or download errors are retried on every run
+4. **Notification**: One email per rejected file or SFTP failure, plus an all-clear once a failure is over. The texts are regular Shopware mail templates and can be edited in the administration
+5. **No re-import**: Files in `failed` are never imported again. Ask the supplier to send the file again or wait for the next delivery
+
+Scheduled imports and `act:stock:import` behave the same, and their failed attempts are counted together. If the import runs only once a day, for example through a daily cron job, set the number of failed attempts to 1; otherwise it takes several days until a failure is reported. If the import is not started at all, no email can be sent; use external monitoring for that case.
 
 ### Stock Processing
 1. **Aggregation**: If multiple rows exist for the same product number, stock quantities are summed
@@ -123,7 +136,7 @@ bin/console act:stock:import
 ### Backup and Retention
 - Automatic backup of processed files with timestamp
 - Configurable retention period (default: 30 days), counted from the import
-- Automatic cleanup of old backup files
+- Automatic cleanup of old backup files and of defective files in `_act_stockimporter/failed`
 
 ## Development
 
@@ -136,7 +149,7 @@ bin/console scheduled-task:run
 
 ### Debugging
 - Check log files for import operations and errors
-- Missing SFTP settings, a failed connection or login and an unreadable SFTP directory are logged as a failed import; `act:stock:import` then exits with an error code
+- Missing SFTP settings, a failed connection, login or download and an unreadable SFTP directory are logged as a failed import; `act:stock:import` then exits with an error code
 - Enable Shopware's debug mode for detailed error information
 - Use the manual import command for testing
 
@@ -154,7 +167,7 @@ bin/console scheduled-task:run
 
 3. **Scheduled Processing**:
    - Enable scheduled imports
-   - Set appropriate interval (e.g., 5 minutes)
+   - Set appropriate interval (e.g., 30 minutes)
    - Monitor logs for successful operations
 
 ## Compatibility

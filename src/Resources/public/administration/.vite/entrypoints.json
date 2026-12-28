@@ -3,11 +3,11 @@
   "entryPoints": {
     "act-stock-importer": {
       "css": [
-        "/bundles/actstockimporter/administration/assets/act-stock-importer-CLA3sfDW.css"
+        "/bundles/actstockimporter/administration/assets/act-stock-importer-CqweNSRo.css"
       ],
       "dynamic": [],
       "js": [
-        "/bundles/actstockimporter/administration/assets/act-stock-importer-T0GBWzPe.js"
+        "/bundles/actstockimporter/administration/assets/act-stock-importer-B6CxyDCy.js"
       ],
       "legacy": false,
       "preload": []

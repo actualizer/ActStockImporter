@@ -13,6 +13,6 @@ class StockImportTask extends ScheduledTask
 
     public static function getDefaultInterval(): int
     {
-        return 300; // 5 minutes (Shopware minimum for scheduled tasks)
+        return 1800; // 30 minutes
     }
 }

@@ -2,6 +2,7 @@
 
 namespace ActStockImporter\Service;
 
+use ActStockImporter\Exception\FileImportException;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -42,25 +43,38 @@ class StockImportService
      * 3. Parse CSV and aggregate stock for duplicate product numbers
      * 4. Update the products whose stock or active status actually changed
      * 5. Move processed file to backup
+     *
+     * @throws FileImportException if a file cannot be imported; it and all newer files stay where they are
+     * @throws \RuntimeException if files could not be fetched
      */
     public function import(): void
     {
         $files = $this->fileHandler->getStockFiles();
-        if ($files === []) {
-            return;
-        }
 
         foreach ($files as $filePath) {
             $this->logger->info('ACT Stock Importer: Processing file', ['file' => basename($filePath)]);
             
             $stocks = $this->fileHandler->parseCSV($filePath);
             if ($stocks === []) {
+                if ($this->fileHandler->hasContent($filePath)) {
+                    throw new FileImportException(
+                        $filePath,
+                        'The file contains no readable row. Expected are three columns separated by semicolons.',
+                        retryable: false
+                    );
+                }
+
                 $this->logger->warning('ACT Stock Importer: No valid data found in file', ['file' => basename($filePath)]);
                 $this->fileHandler->backupFile($filePath);
                 continue;
             }
 
-            $result = $this->updateProducts($stocks);
+            try {
+                $result = $this->updateProducts($stocks);
+            } catch (\Throwable $e) {
+                throw new FileImportException($filePath, $e->getMessage(), previous: $e);
+            }
+
             $this->logger->info('ACT Stock Importer: File processed', [
                 'file' => basename($filePath),
                 'checked' => $result['checked'],
@@ -70,6 +84,11 @@ class StockImportService
             ]);
 
             $this->fileHandler->backupFile($filePath);
+        }
+
+        $failedDownloads = $this->fileHandler->getFailedDownloads();
+        if ($failedDownloads !== []) {
+            throw new \RuntimeException('SFTP download failed: ' . implode(', ', $failedDownloads));
         }
     }
 
